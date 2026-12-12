@@ -1,5 +1,7 @@
 #pragma once
 #include "common.hpp"
+#include "dll.hpp"
+#include <unordered_map>
 using namespace std;
 
 class Cache : public ICache {
@@ -22,4 +24,13 @@ private:
     size_t capacity_;
     Policy policy_;
     Stats stats_;
+       struct Entry {
+        string value;
+        Node* fifoNode;
+        Node* lruNode;
+    };
+
+    Doublelinklist fifoList_;
+    Doublelinklist lruList_;
+    unordered_map<string, Entry> map_;
 };
