@@ -1,4 +1,5 @@
 #include "cache.hpp"
+#include <algorithm>
 using namespace std;
 
 Cache::Cache(size_t capacity, Policy policy)
@@ -81,24 +82,21 @@ size_t Cache::size() const {
 
 
 vector<pair<string, string>> Cache::entries() const {
-   
     vector<pair<string, string>> result;
     result.reserve(map_.size());
 
-    if (policy_ == Policy::FIFO) {
-        for (const auto& [k, v] : fifoList_.getEntries()) {
-            auto it = map_.find(k);
-            if (it != map_.end()) {
-                result.emplace_back(k, it->second.value);
-            }
+    const Doublelinklist& list =
+        (policy_ == Policy::FIFO) ? fifoList_ : lruList_;
+
+    for (const auto& item : list.getEntries()) {
+        auto it = map_.find(item.first);
+        if (it != map_.end()) {
+            result.emplace_back(item.first, it->second.value);
         }
-    } else {
-        for (const auto& [k, v] : lruList_.getEntries()) {
-            auto it = map_.find(k);
-            if (it != map_.end()) {
-                result.emplace_back(k, it->second.value);
-            }
-        }
+    }
+
+    if (policy_ == Policy::LRU) {
+        reverse(result.begin(), result.end());
     }
 
     return result;
