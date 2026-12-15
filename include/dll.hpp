@@ -17,6 +17,8 @@ class Doublelinklist
     public :
         Doublelinklist();
         ~Doublelinklist();
+        Doublelinklist(const Doublelinklist&) = delete;
+        Doublelinklist& operator=(const Doublelinklist&) = delete;
         Node* insertFront(const string& key, const string& value);
         Node* insertBack(const string& key, const string& value);
         void moveToFront(Node* node);
