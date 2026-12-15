@@ -102,7 +102,10 @@ vector<pair<string, string>> Cache::entries() const {
     return result;
 }
 
-
+void Cache::resetStats()
+{
+    stats_ = Stats();
+}
 void Cache::setPolicy(Policy policy) {
     policy_ = policy;
 }
