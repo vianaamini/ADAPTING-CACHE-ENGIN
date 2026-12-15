@@ -2,6 +2,7 @@
 #include "common.hpp"
 #include "dll.hpp"
 #include <unordered_map>
+#include <utility>
 using namespace std;
 
 class Cache : public ICache {
@@ -15,7 +16,7 @@ public:
     Stats stats() const override;
     size_t size() const override;
     vector<pair<string, string>> entries() const override;
-
+    void resetStats();
     void setPolicy(Policy policy);
     Policy policy() const;
     size_t capacity() const;
