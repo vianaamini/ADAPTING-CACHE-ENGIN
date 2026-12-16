@@ -7,7 +7,7 @@ using namespace std;
 
 class Cache : public ICache {
 public:
-    Cache(size_t capacity, Policy policy);
+    Cache(long long capacity, Policy policy);
 
     optional<string> get(const string& key) override;
     void put(const string& key, const string& value) override;

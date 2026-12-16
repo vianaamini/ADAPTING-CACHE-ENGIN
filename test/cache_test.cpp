@@ -2,6 +2,7 @@
 #include "cache.hpp"
 #include "dll.hpp"
 #include <string>
+#include <stdexcept>
 using namespace std;
 static string keys(const Cache& c) {
     string result;
@@ -136,14 +137,11 @@ TEST_CASE("capacity one") {
 }
 
 
-TEST_CASE("capacity zero stores nothing") {
-    Cache c(0, Policy::LRU);
-    c.put("A", "1");
-
-    CHECK(c.size() == 0);
-    CHECK(c.entries().empty());
-    CHECK_FALSE(c.get("A").has_value());
-    CHECK(c.stats().evictions == 0);
+TEST_CASE("capacity zero or negative is rejected") {
+    REQUIRE_THROWS_AS(Cache(0, Policy::LRU), std::invalid_argument);
+    REQUIRE_THROWS_AS(Cache(0, Policy::FIFO), std::invalid_argument);
+    REQUIRE_THROWS_AS(Cache(-1, Policy::LRU), std::invalid_argument);
+    REQUIRE_THROWS_AS(Cache(-100, Policy::FIFO), std::invalid_argument);
 }
 
 TEST_CASE("empty cache: get misses and remove returns false") {

@@ -25,7 +25,7 @@ class Doublelinklist
         void removeNode(Node* node);
         string popFront();
         string popBack();
-        void print() const;//temp
+        //void print() const;//temp
         bool isEmpty() const;
         int getLength() const;
         void clear();

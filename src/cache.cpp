@@ -1,9 +1,14 @@
 #include "cache.hpp"
 #include <algorithm>
+#include <stdexcept>
 using namespace std;
 
-Cache::Cache(size_t capacity, Policy policy)
-    : capacity_(capacity), policy_(policy) {}
+Cache::Cache(long long capacity, Policy policy)
+    : capacity_(static_cast<size_t>(capacity)), policy_(policy) {
+    if (capacity <= 0) {
+        throw invalid_argument("Capacity must be positive");
+    }
+}
 
 optional<string> Cache::get(const string& key) {
 
@@ -23,8 +28,7 @@ optional<string> Cache::get(const string& key) {
 }
 
 void Cache::put(const string& key, const string& value) {
-    if (capacity_ == 0) return;
-
+  
     auto k = map_.find(key);
     if (k != map_.end()) {
         k->second.value = value;

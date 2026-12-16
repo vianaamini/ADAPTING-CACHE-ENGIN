@@ -1,5 +1,4 @@
 #include "dll.hpp"
-#include <iostream>
 using namespace std;
 
 Doublelinklist::Doublelinklist() {
@@ -85,14 +84,14 @@ void Doublelinklist::clear() {
     length = 0;
 }
 
-void Doublelinklist::print() const  { // temp
+/*void Doublelinklist::print() const  { // temp
     Node* current = headptr->rlink;
     while (current != tailptr) {
         cout << current->key << " ";
         current = current->rlink;
     }
     cout << endl;
-}
+}*/
 
 int Doublelinklist::getLength() const {
     return length;
