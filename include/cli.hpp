@@ -21,6 +21,7 @@ private:
     std::unique_ptr<Cache> cache_;
     AdaptiveController controller_;
     bool adaptiveMode_ = false;
+    Policy selectedPolicy_ = Policy::FIFO;
     unsigned int seed_ = 1;
     size_t valueLength_ = 5;
     size_t windowSize_;
@@ -40,4 +41,5 @@ private:
     void handleReplay(const std::vector<std::string> &tokens);
     void handleCompare(const std::vector<std::string> &tokens);
     void handleClear(const std::vector<std::string> &tokens);
+    void handleSave(const std::vector<std::string> &tokens);
 };

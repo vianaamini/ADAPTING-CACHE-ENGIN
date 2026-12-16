@@ -184,7 +184,8 @@ void CliApp::printSummary(const RunSummary &s) const
     std::cout << " | Evictions=" << s.stats.evictions;
     if (s.modeLabel == "ADAPTIVE")
     {
-        std::cout << " | Switches=" << s.policyChanges;
+        std::cout << " | Evaluations=" << s.evaluations
+                  << " | Switches=" << s.policyChanges;
     }
     std::cout << "\n";
 }
@@ -197,14 +198,21 @@ void CliApp::handleCreate(const std::vector<std::string> &tokens)
         return;
     }
     size_t cap = 0;
-    if (!parsePositiveSize(tokens[1], cap))
+    if (!parsePositiveSize(tokens[1], cap) || cap > 1000000000ULL)
     {
         std::cout << "Error: capacity must be a positive integer (> 0).\n";
         return;
     }
 
-    Policy initialPolicy = adaptiveMode_ ? Policy::FIFO : (cache_ ? cache_->policy() : Policy::FIFO);
-    cache_ = std::make_unique<Cache>(cap, initialPolicy);
+    try
+    {
+        cache_ = std::make_unique<Cache>(static_cast<long long>(cap), selectedPolicy_);
+    }
+    catch (const std::exception &ex)
+    {
+        std::cout << "Error: " << ex.what() << "\n";
+        return;
+    }
     controller_.reset();
     std::cout << "OK: cache created with capacity " << cap << ".\n";
 }
@@ -365,6 +373,7 @@ void CliApp::handleMode(const std::vector<std::string> &tokens)
     if (m == "FIFO")
     {
         adaptiveMode_ = false;
+        selectedPolicy_ = Policy::FIFO;
         if (cache_)
             cache_->setPolicy(Policy::FIFO);
         std::cout << "OK: mode set to FIFO.\n";
@@ -372,6 +381,7 @@ void CliApp::handleMode(const std::vector<std::string> &tokens)
     else if (m == "LRU")
     {
         adaptiveMode_ = false;
+        selectedPolicy_ = Policy::LRU;
         if (cache_)
             cache_->setPolicy(Policy::LRU);
         std::cout << "OK: mode set to LRU.\n";
@@ -379,6 +389,7 @@ void CliApp::handleMode(const std::vector<std::string> &tokens)
     else if (m == "ADAPTIVE")
     {
         adaptiveMode_ = true;
+        selectedPolicy_ = Policy::FIFO;
         controller_.reset();
         if (cache_)
             cache_->setPolicy(Policy::FIFO);
@@ -392,29 +403,19 @@ void CliApp::handleMode(const std::vector<std::string> &tokens)
 
 void CliApp::handleSeed(const std::vector<std::string> &tokens)
 {
-    if (tokens.size() != 2 && tokens.size() != 3)
+    if (tokens.size() != 2)
     {
-        std::cout << "Error: usage is SEED <value_length> [seed_number]\n";
+        std::cout << "Error: usage is SEED <number>\n";
         return;
     }
-    size_t valLen = 0;
-    if (!parsePositiveSize(tokens[1], valLen))
+    unsigned int newSeed = 0;
+    if (!parseUnsignedInt(tokens[1], newSeed))
     {
-        std::cout << "Error: value length must be a positive integer (> 0).\n";
+        std::cout << "Error: seed must be a non-negative integer.\n";
         return;
     }
-    unsigned int newSeed = seed_;
-    if (tokens.size() == 3)
-    {
-        if (!parseUnsignedInt(tokens[2], newSeed))
-        {
-            std::cout << "Error: seed must be a non-negative integer.\n";
-            return;
-        }
-    }
-    valueLength_ = valLen;
     seed_ = newSeed;
-    std::cout << "OK: value length set to " << valueLength_ << ", seed set to " << seed_ << ".\n";
+    std::cout << "OK: seed set to " << seed_ << ".\n";
 }
 
 void CliApp::handleReplay(const std::vector<std::string> &tokens)
@@ -440,7 +441,7 @@ void CliApp::handleReplay(const std::vector<std::string> &tokens)
         WorkloadType wType;
         if (WorkloadGenerator::parseType(tokens[1], wType))
         {
-            size_t count = 100;
+            size_t count = 1000;
             if (tokens.size() == 3 && !parsePositiveSize(tokens[2], count))
             {
                 std::cout << "Error: request count must be a positive integer (> 0).\n";
@@ -490,7 +491,7 @@ void CliApp::handleReplay(const std::vector<std::string> &tokens)
     RunSummary res = WorkloadRunner::replayRequests(
         reqs,
         cache_->capacity(),
-        cache_->policy(),
+        adaptiveMode_ ? Policy::FIFO : cache_->policy(),
         adaptiveMode_,
         windowSize_,
         evaluationInterval_,
@@ -526,33 +527,16 @@ void CliApp::handleCompare(const std::vector<std::string> &tokens)
         WorkloadType wType;
         if (WorkloadGenerator::parseType(tokens[1], wType))
         {
-            size_t count = 100;
-            size_t argIdx = 2;
-            if (tokens.size() >= 3)
+            size_t count = 1000;
+            if (tokens.size() >= 3 && !parsePositiveSize(tokens[2], count))
             {
-                size_t parsedVal = 0;
-                if (!parsePositiveSize(tokens[2], parsedVal))
-                {
-                    std::cout << "Error: invalid numeric argument '" << tokens[2] << "'.\n";
-                    return;
-                }
-                if (tokens.size() == 3 && cap == 0)
-                {
-                    cap = parsedVal;
-                }
-                else
-                {
-                    count = parsedVal;
-                    argIdx = 3;
-                }
+                std::cout << "Error: request count must be a positive integer (> 0).\n";
+                return;
             }
-            if (tokens.size() > argIdx)
+            if (tokens.size() == 4 && !parsePositiveSize(tokens[3], cap))
             {
-                if (!parsePositiveSize(tokens[argIdx], cap))
-                {
-                    std::cout << "Error: capacity must be a positive integer (> 0).\n";
-                    return;
-                }
+                std::cout << "Error: capacity must be a positive integer (> 0).\n";
+                return;
             }
             if (cap == 0)
             {
@@ -620,6 +604,36 @@ void CliApp::handleCompare(const std::vector<std::string> &tokens)
     printSummary(cmp.adaptive);
 }
 
+void CliApp::handleSave(const std::vector<std::string> &tokens)
+{
+    if (tokens.size() != 2)
+    {
+        std::cout << "Error: usage is SAVE <file_path>\n";
+        return;
+    }
+    if (lastWorkload_.empty())
+    {
+        std::cout << "Error: no workload to save. Run REPLAY or COMPARE first.\n";
+        return;
+    }
+    std::ofstream out(tokens[1]);
+    if (!out.is_open())
+    {
+        std::cout << "Error: cannot write to '" << tokens[1] << "'.\n";
+        return;
+    }
+    for (const Request &r : lastWorkload_)
+    {
+        if (r.type == Request::PUT)
+            out << "PUT " << r.key << " " << r.value << "\n";
+        else if (r.type == Request::GET)
+            out << "GET " << r.key << "\n";
+        else
+            out << "REMOVE " << r.key << "\n";
+    }
+    std::cout << "OK: saved " << lastWorkload_.size() << " requests to '" << tokens[1] << "'.\n";
+}
+
 void CliApp::handleClear(const std::vector<std::string> &tokens)
 {
     if (!ensureCache())
@@ -643,6 +657,8 @@ bool CliApp::executeLine(const std::string &line)
     }
 
     std::string cmd = toUpper(tokens[0]);
+    try
+    {
     if (cmd == "EXIT" || cmd == "QUIT")
     {
         if (tokens.size() != 1)
@@ -696,9 +712,18 @@ bool CliApp::executeLine(const std::string &line)
     {
         handleClear(tokens);
     }
+    else if (cmd == "SAVE")
+    {
+        handleSave(tokens);
+    }
     else
     {
         std::cout << "Error: unknown command '" << tokens[0] << "'.\n";
+    }
+    }
+    catch (const std::exception &ex)
+    {
+        std::cout << "Error: " << ex.what() << "\n";
     }
     return true;
 }

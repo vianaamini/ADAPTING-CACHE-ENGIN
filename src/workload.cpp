@@ -61,26 +61,40 @@ std::string WorkloadGenerator::makeValue(size_t len, unsigned int index)
     return out;
 }
 
+namespace
+{
+    // key number 0 is the hottest key, the last key is the coldest one
+    size_t pickWeighted(std::mt19937 &rng, size_t n)
+    {
+        size_t total = n * (n + 1) / 2;
+        size_t r = rng() % total;
+        for (size_t i = 0; i < n; ++i)
+        {
+            size_t w = n - i;
+            if (r < w)
+            {
+                return i;
+            }
+            r -= w;
+        }
+        return n - 1;
+    }
+}
+
 std::vector<Request> WorkloadGenerator::generateRepeatedHotSet(const WorkloadConfig &config)
 {
     std::vector<Request> reqs;
     reqs.reserve(config.count);
 
-    std::vector<std::string> hotKeys = {"A", "B", "C", "D"};
-    for (size_t i = 0; i < hotKeys.size() && reqs.size() < config.count; ++i)
-    {
-        reqs.push_back(Request{Request::PUT, hotKeys[i], makeValue(config.valueLength, static_cast<unsigned int>(i))});
-    }
-
+    // the hot set is a bit larger than the cache, so the policy matters
+    size_t hotSize = config.cacheCapacity + 2;
     std::mt19937 rng(config.seed);
-    std::discrete_distribution<size_t> dist({40.0, 30.0, 20.0, 10.0});
 
     while (reqs.size() < config.count)
     {
-        size_t idx = dist(rng);
-        reqs.push_back(Request{Request::GET, hotKeys[idx], ""});
+        size_t idx = pickWeighted(rng, hotSize);
+        reqs.push_back(Request{Request::GET, "K" + std::to_string(idx), ""});
     }
-
     return reqs;
 }
 
@@ -90,38 +104,28 @@ std::vector<Request> WorkloadGenerator::generateSequentialScan(const WorkloadCon
     reqs.reserve(config.count);
 
     std::mt19937 rng(config.seed);
-    size_t hotSize = std::max<size_t>(1, std::min<size_t>(3, config.cacheCapacity > 1 ? config.cacheCapacity - 1 : 1));
-    std::vector<std::string> hotKeys;
-    for (size_t i = 0; i < hotSize && reqs.size() < config.count; ++i)
+    size_t hotSize = std::max<size_t>(1, config.cacheCapacity / 2);
+
+    // phase 1: warm up the hot set
+    size_t warmEnd = config.count / 4;
+    while (reqs.size() < warmEnd)
     {
-        std::string k = "H" + std::to_string(i);
-        hotKeys.push_back(k);
-        reqs.push_back(Request{Request::PUT, k, makeValue(config.valueLength, static_cast<unsigned int>(i))});
+        reqs.push_back(Request{Request::GET, "H" + std::to_string(rng() % hotSize), ""});
     }
 
-    size_t warmupGets = std::min<size_t>(config.count / 6, hotKeys.size() * 3);
-    for (size_t i = 0; i < warmupGets && reqs.size() < config.count; ++i)
-    {
-        reqs.push_back(Request{Request::GET, hotKeys[rng() % hotKeys.size()], ""});
-    }
-
-    size_t scanTotal = std::max<size_t>(config.cacheCapacity + 2, (config.count * 2) / 3);
+    // phase 2: every key is requested only once
+    size_t scanEnd = warmEnd + config.count / 2;
     size_t scanCounter = 1;
-    for (size_t i = 0; i < scanTotal && reqs.size() < config.count; ++i)
+    while (reqs.size() < scanEnd)
     {
-        std::string scanKey = "S_" + std::to_string(config.seed) + "_" + std::to_string(scanCounter++);
-        reqs.push_back(Request{Request::PUT, scanKey, makeValue(config.valueLength, static_cast<unsigned int>(scanCounter))});
-        if (reqs.size() < config.count)
-        {
-            reqs.push_back(Request{Request::GET, scanKey, ""});
-        }
+        reqs.push_back(Request{Request::GET, "S" + std::to_string(scanCounter++), ""});
     }
 
+    // phase 3: request the hot set again
     while (reqs.size() < config.count)
     {
-        reqs.push_back(Request{Request::GET, hotKeys[rng() % hotKeys.size()], ""});
+        reqs.push_back(Request{Request::GET, "H" + std::to_string(rng() % hotSize), ""});
     }
-
     return reqs;
 }
 
@@ -130,30 +134,16 @@ std::vector<Request> WorkloadGenerator::generateChangingHotSet(const WorkloadCon
     std::vector<Request> reqs;
     reqs.reserve(config.count);
 
-    std::vector<std::string> set1 = {"A", "B", "C", "D"};
-    std::vector<std::string> set2 = {"W", "X", "Y", "Z"};
-
-    for (size_t i = 0; i < set1.size() && reqs.size() < config.count; ++i)
-    {
-        reqs.push_back(Request{Request::PUT, set1[i], makeValue(config.valueLength, static_cast<unsigned int>(i))});
-    }
-    for (size_t i = 0; i < set2.size() && reqs.size() < config.count; ++i)
-    {
-        reqs.push_back(Request{Request::PUT, set2[i], makeValue(config.valueLength, static_cast<unsigned int>(i + 10))});
-    }
-
+    size_t setSize = config.cacheCapacity + 2;
     std::mt19937 rng(config.seed);
-    size_t phase1End = config.count / 3;
-    size_t phase2End = (2 * config.count) / 3;
+    size_t changeAt = config.count / 2;
 
     while (reqs.size() < config.count)
     {
-        size_t pos = reqs.size();
-        const auto &activeSet = (pos < phase1End) ? set1 : (pos < phase2End ? set2 : set1);
-        size_t idx = rng() % activeSet.size();
-        reqs.push_back(Request{Request::GET, activeSet[idx], ""});
+        const char *prefix = (reqs.size() < changeAt) ? "A" : "B";
+        size_t idx = pickWeighted(rng, setSize);
+        reqs.push_back(Request{Request::GET, prefix + std::to_string(idx), ""});
     }
-
     return reqs;
 }
 

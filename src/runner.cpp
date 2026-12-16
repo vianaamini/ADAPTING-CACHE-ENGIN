@@ -36,6 +36,10 @@ RunSummary WorkloadRunner::replayRequests(
         {
             getCount++;
             auto val = cache.get(req.key);
+            if (!val.has_value())
+            {
+                cache.put(req.key, "");
+            }
             bool switched = false;
             if (adaptiveMode)
             {
@@ -47,7 +51,8 @@ RunSummary WorkloadRunner::replayRequests(
                           << (val.has_value() ? ("HIT (" + *val + ")") : "MISS");
                 if (adaptiveMode && switched)
                 {
-                    std::cout << " [EVALUATED, switches=" << controller.getPolicyChanges() << "]";
+                    std::cout << " [EVALUATED -> " << (cache.policy() == Policy::FIFO ? "FIFO" : "LRU")
+                              << ", switches=" << controller.getPolicyChanges() << "]";
                 }
                 std::cout << "\n";
             }
