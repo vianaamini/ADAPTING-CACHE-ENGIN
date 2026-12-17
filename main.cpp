@@ -1,8 +1,7 @@
-#include <iostream>
-#include "cache.hpp"
-using namespace std;
+#include "cli.hpp"
 
-int main() {
-    Cache cache(3, Policy::FIFO);
-    cout << "Cache capacity: " << cache.capacity() << '\n';
+int main()
+{
+    CliApp app(100, 25);
+    return app.run();
 }
