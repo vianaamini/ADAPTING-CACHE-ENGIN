@@ -18,7 +18,6 @@ struct WorkloadConfig
     size_t count = 100;
     size_t cacheCapacity = 4;
     unsigned int seed = 1;
-    size_t valueLength = 5;
 };
 
 class WorkloadGenerator
@@ -29,7 +28,6 @@ public:
     static bool parseType(const std::string &name, WorkloadType &outType);
 
 private:
-    static std::string makeValue(size_t len, unsigned int index);
     static std::vector<Request> generateRepeatedHotSet(const WorkloadConfig &config);
     static std::vector<Request> generateSequentialScan(const WorkloadConfig &config);
     static std::vector<Request> generateChangingHotSet(const WorkloadConfig &config);

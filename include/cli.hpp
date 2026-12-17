@@ -23,7 +23,6 @@ private:
     bool adaptiveMode_ = false;
     Policy selectedPolicy_ = Policy::FIFO;
     unsigned int seed_ = 1;
-    size_t valueLength_ = 5;
     size_t windowSize_;
     size_t evaluationInterval_;
     std::vector<Request> lastWorkload_;

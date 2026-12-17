@@ -452,7 +452,6 @@ void CliApp::handleReplay(const std::vector<std::string> &tokens)
             cfg.count = count;
             cfg.cacheCapacity = cache_->capacity();
             cfg.seed = seed_;
-            cfg.valueLength = valueLength_;
             try
             {
                 reqs = WorkloadGenerator::generate(cfg);
@@ -548,7 +547,6 @@ void CliApp::handleCompare(const std::vector<std::string> &tokens)
             cfg.count = count;
             cfg.cacheCapacity = cap;
             cfg.seed = seed_;
-            cfg.valueLength = valueLength_;
             try
             {
                 reqs = WorkloadGenerator::generate(cfg);

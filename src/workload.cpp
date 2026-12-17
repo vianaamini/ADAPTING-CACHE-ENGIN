@@ -43,24 +43,6 @@ bool WorkloadGenerator::parseType(const std::string &name, WorkloadType &outType
     return false;
 }
 
-std::string WorkloadGenerator::makeValue(size_t len, unsigned int index)
-{
-    if (len == 0)
-    {
-        return "";
-    }
-    static const char charset[] = "abcdefghijklmnopqrstuvwxyz0123456789";
-    const size_t charsetSize = sizeof(charset) - 1;
-    std::string out(len, 'a');
-    unsigned int state = index + 1;
-    for (size_t i = 0; i < len; ++i)
-    {
-        state = state * 1664525u + 1013904223u + static_cast<unsigned int>(i);
-        out[i] = charset[(state >> 16) % charsetSize];
-    }
-    return out;
-}
-
 namespace
 {
     // key number 0 is the hottest key, the last key is the coldest one
