@@ -1,5 +1,5 @@
 
-#include "ring_buffer.h"
+#include "ring_buffer.hpp"
 #include <stdexcept>
 
 RingBuffer::RingBuffer(int capacity) {

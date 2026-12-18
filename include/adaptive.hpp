@@ -2,7 +2,7 @@
 #pragma once
 
 #include "cache.hpp"
-#include "ring_buffer.h"
+#include "ring_buffer.hpp"
 #include "shadow_cache.hpp"
 
 #include <cstddef>

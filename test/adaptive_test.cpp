@@ -1,6 +1,6 @@
 #include "catch_amalgamated.hpp"
 #include "adaptive.hpp"
-#include "ring_buffer.h"
+#include "ring_buffer.hpp"
 #include "shadow_cache.hpp"
 
 #include <stdexcept>

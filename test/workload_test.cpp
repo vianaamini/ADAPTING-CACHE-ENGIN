@@ -34,7 +34,7 @@ static bool sameRequests(const vector<Request> &a, const vector<Request> &b)
     return true;
 }
 
-static vector<Request> gets(const vector<string> &keys)
+static vector<Request> makeGetRequests(const vector<string> &keys)
 {
     vector<Request> reqs;
     for (const string &k : keys)
@@ -132,7 +132,7 @@ TEST_CASE("workload: parseType understands the short names")
 
 TEST_CASE("runner: a missed GET loads the key into the cache")
 {
-    auto s = WorkloadRunner::replayRequests(gets({"A", "A"}), 2, Policy::FIFO, false);
+    auto s = WorkloadRunner::replayRequests(makeGetRequests({"A", "A"}), 2, Policy::FIFO, false);
     CHECK(s.stats.hits == 1);
     CHECK(s.stats.misses == 1);
     CHECK(s.hasHitRate);
@@ -141,7 +141,7 @@ TEST_CASE("runner: a missed GET loads the key into the cache")
 
 TEST_CASE("runner: FIFO and LRU give different results on A B C A D B")
 {
-    auto reqs = gets({"A", "B", "C", "A", "D", "B"});
+    auto reqs = makeGetRequests({"A", "B", "C", "A", "D", "B"});
     auto fifo = WorkloadRunner::replayRequests(reqs, 3, Policy::FIFO, false);
     auto lru = WorkloadRunner::replayRequests(reqs, 3, Policy::LRU, false);
 
@@ -175,8 +175,8 @@ TEST_CASE("runner: no GET means the hit rate is N/A")
 
 TEST_CASE("runner: zero capacity is rejected")
 {
-    REQUIRE_THROWS_AS(WorkloadRunner::replayRequests(gets({"A"}), 0, Policy::FIFO, false), invalid_argument);
-    REQUIRE_THROWS_AS(WorkloadRunner::compareRequests(gets({"A"}), 0), invalid_argument);
+    REQUIRE_THROWS_AS(WorkloadRunner::replayRequests(makeGetRequests({"A"}), 0, Policy::FIFO, false), invalid_argument);
+    REQUIRE_THROWS_AS(WorkloadRunner::compareRequests(makeGetRequests({"A"}), 0), invalid_argument);
 }
 
 TEST_CASE("runner: adaptive replay counts evaluations")
